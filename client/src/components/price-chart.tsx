@@ -40,7 +40,8 @@ export function PriceChart({ history, isPositive }: Props) {
         <AreaChart data={data} margin={{ top: 5, right: 5, left: 5, bottom: 5 }}>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.25} />
+              <stop offset="0%" stopColor={color} stopOpacity={0.3} />
+              <stop offset="50%" stopColor={color} stopOpacity={0.1} />
               <stop offset="100%" stopColor={color} stopOpacity={0.0} />
             </linearGradient>
           </defs>
@@ -73,10 +74,12 @@ export function PriceChart({ history, isPositive }: Props) {
             type="monotone"
             dataKey="price"
             stroke={color}
-            strokeWidth={1.5}
+            strokeWidth={2}
             fill={`url(#${gradientId})`}
             dot={false}
-            activeDot={{ r: 4, fill: color, stroke: "hsl(240, 33%, 4%)", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: color, stroke: "hsl(240, 33%, 4%)", strokeWidth: 2 }}
+            animationDuration={800}
+            animationEasing="ease-out"
           />
         </AreaChart>
       </ResponsiveContainer>

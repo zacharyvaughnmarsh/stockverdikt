@@ -6,7 +6,10 @@ import { PriceChart } from "@/components/price-chart";
 import { TechnicalAnalysis } from "@/components/technical-analysis";
 import { FundamentalAnalysis } from "@/components/fundamental-analysis";
 import { SignalVerdict } from "@/components/signal-verdict";
-import { TrendingUp, TrendingDown, Minus, BarChart3, Activity, DollarSign, Hash } from "lucide-react";
+import { PulseScore } from "@/components/pulse-score";
+import { NewsFeed } from "@/components/news-feed";
+import { StockCompare } from "@/components/stock-compare";
+import { TrendingUp, TrendingDown, BarChart3, Activity, DollarSign, Hash } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const TIME_RANGES = [
@@ -66,12 +69,12 @@ export function StockDashboard({ ticker }: { ticker: string }) {
   const isPositive = (quote?.change ?? 0) >= 0;
 
   return (
-    <div className="space-y-6" data-testid="stock-dashboard">
+    <div className="space-y-5 max-w-4xl mx-auto" data-testid="stock-dashboard">
       {/* Price Header */}
       {quoteLoading ? (
         <PriceHeaderSkeleton />
       ) : quote ? (
-        <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-4" data-testid="price-header">
+        <div className="flex flex-col sm:flex-row sm:items-end gap-2 sm:gap-4 animate-fade-in" data-testid="price-header">
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="font-mono text-sm font-semibold text-primary" data-testid="ticker-symbol">
@@ -96,8 +99,15 @@ export function StockDashboard({ ticker }: { ticker: string }) {
         </div>
       ) : null}
 
+      {/* Verdikt Score */}
+      {analysisLoading ? (
+        <Skeleton className="h-40 w-full rounded-xl" />
+      ) : analysis ? (
+        <PulseScore analysis={analysis} />
+      ) : null}
+
       {/* Price Chart */}
-      <div className="rounded-xl bg-card border border-border/40 p-4 md:p-5" data-testid="chart-container">
+      <div className="rounded-xl bg-card border border-border/40 p-4 md:p-5 card-hover" data-testid="chart-container">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h3 className="text-sm font-semibold text-foreground">Price History</h3>
           <div className="flex gap-0.5 sm:gap-1 bg-muted/30 rounded-lg p-0.5">
@@ -142,6 +152,9 @@ export function StockDashboard({ ticker }: { ticker: string }) {
         </div>
       ) : null}
 
+      {/* Stock Comparison */}
+      <StockCompare currentTicker={ticker} />
+
       {/* AI Analysis Verdict */}
       {analysisLoading ? (
         <Skeleton className="h-64 w-full rounded-xl" />
@@ -162,13 +175,16 @@ export function StockDashboard({ ticker }: { ticker: string }) {
       ) : analysis ? (
         <FundamentalAnalysis fundamental={analysis.fundamental} />
       ) : null}
+
+      {/* News Feed */}
+      <NewsFeed />
     </div>
   );
 }
 
 function MetricCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-card border border-border/30 p-3" data-testid={`metric-${label.toLowerCase().replace(/\s/g, '-')}`}>
+    <div className="rounded-lg bg-card border border-border/30 p-3 card-hover" data-testid={`metric-${label.toLowerCase().replace(/\s/g, '-')}`}>
       <div className="flex items-center gap-1.5 mb-1.5">
         <span className="text-muted-foreground">{icon}</span>
         <span className="text-xs text-muted-foreground">{label}</span>

@@ -74,7 +74,7 @@ export default {
           foreground: "hsl(var(--sidebar-accent-foreground) / <alpha-value>)",
           border: "var(--sidebar-accent-border)",
         },
-        // StockPulse custom
+        // StockVerdikt custom
         gain: "#22c55e",
         loss: "#ef4444",
         cyan: {

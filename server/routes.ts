@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import type { StockQuote, StockHistory, AnalysisVerdict, TechnicalIndicators, FundamentalAnalysis } from "@shared/schema";
+import type { StockQuote, StockHistory, AnalysisVerdict, TechnicalIndicators, FundamentalAnalysis, MarketIndex, SectorPerformance, NewsItem } from "@shared/schema";
+import { storage } from "./storage";
 
 // Company name lookup
 const COMPANY_NAMES: Record<string, string> = {
@@ -20,6 +21,27 @@ const COMPANY_NAMES: Record<string, string> = {
   VZ: "Verizon Communications", KO: "Coca-Cola Co.", PEP: "PepsiCo Inc.",
   MCD: "McDonald's Corp.", SBUX: "Starbucks Corp.", NKE: "Nike Inc.",
   SPY: "SPDR S&P 500 ETF", QQQ: "Invesco QQQ Trust", IWM: "iShares Russell 2000 ETF",
+  XLF: "Financial Select Sector SPDR", XLK: "Technology Select Sector SPDR",
+  XLV: "Health Care Select Sector SPDR", XLE: "Energy Select Sector SPDR",
+  XLY: "Consumer Discretionary SPDR", XLP: "Consumer Staples SPDR",
+  XLI: "Industrial Select Sector SPDR", XLB: "Materials Select Sector SPDR",
+  XLU: "Utilities Select Sector SPDR", XLRE: "Real Estate Select Sector SPDR",
+  XLC: "Communication Services SPDR",
+};
+
+// Sector tickers for heatmap
+const SECTOR_MAP: Record<string, { name: string; ticker: string }> = {
+  XLK: { name: "Technology", ticker: "XLK" },
+  XLV: { name: "Healthcare", ticker: "XLV" },
+  XLF: { name: "Financials", ticker: "XLF" },
+  XLY: { name: "Consumer Disc.", ticker: "XLY" },
+  XLP: { name: "Consumer Staples", ticker: "XLP" },
+  XLE: { name: "Energy", ticker: "XLE" },
+  XLI: { name: "Industrials", ticker: "XLI" },
+  XLB: { name: "Materials", ticker: "XLB" },
+  XLU: { name: "Utilities", ticker: "XLU" },
+  XLRE: { name: "Real Estate", ticker: "XLRE" },
+  XLC: { name: "Communication", ticker: "XLC" },
 };
 
 const POPULAR_TICKERS = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "META"];
@@ -310,6 +332,38 @@ async function fetchYahooChart(ticker: string, range = "1y", interval = "1d"): P
   }
 }
 
+function parseYahooQuote(ticker: string, yahooData: any): StockQuote {
+  const meta = yahooData.meta;
+  const rand = seededRandom(ticker);
+  const quote: StockQuote = {
+    ticker,
+    name: COMPANY_NAMES[ticker] || meta.shortName || meta.symbol || ticker,
+    price: meta.regularMarketPrice,
+    change: meta.regularMarketPrice - meta.chartPreviousClose,
+    changePercent: ((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 100,
+    previousClose: meta.chartPreviousClose,
+    open: meta.regularMarketPrice + (rand() - 0.5) * 2,
+    dayHigh: meta.regularMarketDayHigh || meta.regularMarketPrice * 1.01,
+    dayLow: meta.regularMarketDayLow || meta.regularMarketPrice * 0.99,
+    volume: meta.regularMarketVolume || 50000000,
+    marketCap: (meta.regularMarketPrice * 1000000000) + rand() * 500000000000,
+    peRatio: 15 + rand() * 30,
+    eps: meta.regularMarketPrice / (15 + rand() * 30),
+    week52High: meta.fiftyTwoWeekHigh || meta.regularMarketPrice * 1.2,
+    week52Low: meta.fiftyTwoWeekLow || meta.regularMarketPrice * 0.7,
+    dividendYield: rand() > 0.5 ? rand() * 3 : 0,
+    beta: 0.6 + rand() * 1.4,
+  };
+  quote.change = Math.round(quote.change * 100) / 100;
+  quote.changePercent = Math.round(quote.changePercent * 100) / 100;
+  quote.marketCap = Math.round(quote.marketCap);
+  quote.peRatio = Math.round(quote.peRatio * 100) / 100;
+  quote.eps = Math.round(quote.eps * 100) / 100;
+  quote.beta = Math.round(quote.beta * 100) / 100;
+  quote.dividendYield = Math.round(quote.dividendYield * 100) / 100;
+  return quote;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -335,34 +389,7 @@ export async function registerRoutes(
     const yahooData = await fetchYahooChart(ticker, "1d", "5m");
     
     if (yahooData) {
-      const meta = yahooData.meta;
-      const quote: StockQuote = {
-        ticker,
-        name: COMPANY_NAMES[ticker] || meta.shortName || meta.symbol || ticker,
-        price: meta.regularMarketPrice,
-        change: meta.regularMarketPrice - meta.chartPreviousClose,
-        changePercent: ((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 100,
-        previousClose: meta.chartPreviousClose,
-        open: meta.regularMarketPrice + (Math.random() - 0.5) * 2,
-        dayHigh: meta.regularMarketDayHigh || meta.regularMarketPrice * 1.01,
-        dayLow: meta.regularMarketDayLow || meta.regularMarketPrice * 0.99,
-        volume: meta.regularMarketVolume || 50000000,
-        marketCap: (meta.regularMarketPrice * 1000000000) + Math.random() * 500000000000,
-        peRatio: 15 + Math.random() * 30,
-        eps: meta.regularMarketPrice / (15 + Math.random() * 30),
-        week52High: meta.fiftyTwoWeekHigh || meta.regularMarketPrice * 1.2,
-        week52Low: meta.fiftyTwoWeekLow || meta.regularMarketPrice * 0.7,
-        dividendYield: Math.random() > 0.5 ? Math.random() * 3 : 0,
-        beta: 0.6 + Math.random() * 1.4,
-      };
-      quote.change = Math.round(quote.change * 100) / 100;
-      quote.changePercent = Math.round(quote.changePercent * 100) / 100;
-      quote.marketCap = Math.round(quote.marketCap);
-      quote.peRatio = Math.round(quote.peRatio * 100) / 100;
-      quote.eps = Math.round(quote.eps * 100) / 100;
-      quote.beta = Math.round(quote.beta * 100) / 100;
-      quote.dividendYield = Math.round(quote.dividendYield * 100) / 100;
-      return res.json(quote);
+      return res.json(parseYahooQuote(ticker, yahooData));
     }
     
     // Mock fallback
@@ -409,6 +436,7 @@ export async function registerRoutes(
     
     if (yahooData && yahooData.timestamp) {
       const meta = yahooData.meta;
+      const rand = seededRandom(ticker);
       quote = {
         ticker,
         name: COMPANY_NAMES[ticker] || ticker,
@@ -421,12 +449,12 @@ export async function registerRoutes(
         dayLow: meta.regularMarketDayLow || meta.regularMarketPrice * 0.99,
         volume: meta.regularMarketVolume || 50000000,
         marketCap: meta.regularMarketPrice * 1500000000,
-        peRatio: 15 + Math.random() * 30,
-        eps: meta.regularMarketPrice / (15 + Math.random() * 30),
+        peRatio: 15 + rand() * 30,
+        eps: meta.regularMarketPrice / (15 + rand() * 30),
         week52High: meta.fiftyTwoWeekHigh || meta.regularMarketPrice * 1.2,
         week52Low: meta.fiftyTwoWeekLow || meta.regularMarketPrice * 0.7,
-        dividendYield: Math.random() > 0.5 ? Math.random() * 3 : 0,
-        beta: 0.6 + Math.random() * 1.4,
+        dividendYield: rand() > 0.5 ? rand() * 3 : 0,
+        beta: 0.6 + rand() * 1.4,
       };
       history = {
         timestamps: yahooData.timestamp,
@@ -473,6 +501,231 @@ export async function registerRoutes(
     }
     
     res.json(quotes);
+  });
+
+  // ==========================================
+  // NEW: Market Overview Data
+  // ==========================================
+  app.get("/api/market/indices", async (_req, res) => {
+    const indexTickers = [
+      { symbol: "^GSPC", name: "S&P 500" },
+      { symbol: "^IXIC", name: "NASDAQ" },
+      { symbol: "^DJI", name: "DOW 30" },
+    ];
+
+    const indices: MarketIndex[] = [];
+    for (const idx of indexTickers) {
+      const yahooData = await fetchYahooChart(idx.symbol, "1d", "5m");
+      if (yahooData) {
+        const meta = yahooData.meta;
+        indices.push({
+          name: idx.name,
+          symbol: idx.symbol,
+          value: Math.round(meta.regularMarketPrice * 100) / 100,
+          change: Math.round((meta.regularMarketPrice - meta.chartPreviousClose) * 100) / 100,
+          changePercent: Math.round(((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 10000) / 100,
+        });
+      } else {
+        // Mock data
+        const rand = seededRandom(idx.symbol);
+        const base = idx.symbol === "^GSPC" ? 5400 : idx.symbol === "^IXIC" ? 17200 : 40500;
+        const change = (rand() - 0.4) * base * 0.012;
+        indices.push({
+          name: idx.name,
+          symbol: idx.symbol,
+          value: Math.round((base + change) * 100) / 100,
+          change: Math.round(change * 100) / 100,
+          changePercent: Math.round((change / base) * 10000) / 100,
+        });
+      }
+    }
+    res.json(indices);
+  });
+
+  app.get("/api/market/sectors", async (_req, res) => {
+    const sectors: SectorPerformance[] = [];
+    const sectorWeights: Record<string, number> = {
+      XLK: 30, XLV: 13, XLF: 12, XLY: 10, XLC: 9,
+      XLI: 8, XLP: 6, XLE: 4, XLU: 3, XLRE: 3, XLB: 2,
+    };
+
+    for (const [ticker, info] of Object.entries(SECTOR_MAP)) {
+      const yahooData = await fetchYahooChart(ticker, "1d", "5m");
+      if (yahooData) {
+        const meta = yahooData.meta;
+        sectors.push({
+          name: info.name,
+          changePercent: Math.round(((meta.regularMarketPrice - meta.chartPreviousClose) / meta.chartPreviousClose) * 10000) / 100,
+          marketCap: sectorWeights[ticker] || 5,
+        });
+      } else {
+        const rand = seededRandom(ticker + "sector");
+        sectors.push({
+          name: info.name,
+          changePercent: Math.round((rand() - 0.45) * 400) / 100,
+          marketCap: sectorWeights[ticker] || 5,
+        });
+      }
+    }
+    res.json(sectors);
+  });
+
+  app.get("/api/market/movers", async (_req, res) => {
+    // Get a broad set of tickers and find gainers/losers
+    const allTickers = ["AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "META", "NFLX", "JPM", "V",
+      "AMD", "INTC", "BA", "COIN", "SNAP", "UBER", "SHOP", "PLTR", "SOFI", "NIO"];
+    
+    const allQuotes: StockQuote[] = [];
+    for (const ticker of allTickers) {
+      const yahooData = await fetchYahooChart(ticker, "1d", "5m");
+      if (yahooData) {
+        allQuotes.push(parseYahooQuote(ticker, yahooData));
+      } else {
+        allQuotes.push(generateMockQuote(ticker));
+      }
+    }
+
+    const sorted = [...allQuotes].sort((a, b) => b.changePercent - a.changePercent);
+    res.json({
+      gainers: sorted.slice(0, 5).map(q => ({ ticker: q.ticker, name: q.name, price: q.price, changePercent: q.changePercent })),
+      losers: sorted.slice(-5).reverse().map(q => ({ ticker: q.ticker, name: q.name, price: q.price, changePercent: q.changePercent })),
+    });
+  });
+
+  // ==========================================
+  // NEW: News feed (curated/mock)
+  // ==========================================
+  app.get("/api/news", (_req, res) => {
+    const news: NewsItem[] = [
+      { id: "1", title: "Fed Holds Interest Rates Steady, Signals Patience on Future Cuts", source: "Reuters", timeAgo: "12m ago", url: "#", category: "Economy" },
+      { id: "2", title: "NVIDIA Surpasses Expectations with Record Q1 Data Center Revenue", source: "Bloomberg", timeAgo: "34m ago", url: "#", category: "Earnings" },
+      { id: "3", title: "S&P 500 Hits New All-Time High Amid Strong Tech Rally", source: "CNBC", timeAgo: "1h ago", url: "#", category: "Markets" },
+      { id: "4", title: "Apple Unveils New AI Features for iPhone at Developer Conference", source: "The Verge", timeAgo: "2h ago", url: "#", category: "Technology" },
+      { id: "5", title: "Treasury Yields Decline as Inflation Data Comes in Below Forecast", source: "Wall Street Journal", timeAgo: "3h ago", url: "#", category: "Bonds" },
+      { id: "6", title: "Tesla Deliveries Rebound Sharply in Latest Quarter, Beating Estimates", source: "MarketWatch", timeAgo: "4h ago", url: "#", category: "Autos" },
+      { id: "7", title: "Retail Sales Growth Slows as Consumer Spending Shifts to Services", source: "Financial Times", timeAgo: "5h ago", url: "#", category: "Economy" },
+      { id: "8", title: "Bitcoin Rallies Past $70,000 as Institutional Demand Surges", source: "CoinDesk", timeAgo: "6h ago", url: "#", category: "Crypto" },
+    ];
+    res.json(news);
+  });
+
+  // ==========================================
+  // NEW: Stock Comparison
+  // ==========================================
+  app.get("/api/compare", async (req, res) => {
+    const tickers = ((req.query.tickers as string) || "").split(",").map(t => t.trim().toUpperCase()).filter(Boolean);
+    if (tickers.length < 2) return res.status(400).json({ error: "Provide at least 2 tickers" });
+
+    const results: any[] = [];
+    for (const ticker of tickers.slice(0, 4)) {
+      const yahooData1y = await fetchYahooChart(ticker, "1y", "1d");
+      let quote: StockQuote;
+      let history: StockHistory;
+
+      if (yahooData1y && yahooData1y.timestamp) {
+        quote = parseYahooQuote(ticker, yahooData1y);
+        history = {
+          timestamps: yahooData1y.timestamp,
+          prices: yahooData1y.indicators.quote[0].close.map((p: number | null, i: number) =>
+            p ?? yahooData1y.indicators.quote[0].open[i] ?? 0
+          ),
+          volumes: yahooData1y.indicators.quote[0].volume || [],
+        };
+      } else {
+        quote = generateMockQuote(ticker);
+        history = generateMockHistory(ticker, "1y");
+      }
+      
+      const analysis = computeAnalysis(quote, history);
+      
+      // Convert -100..100 score to 1-10 scale
+      const pulseScore = Math.round(((analysis.score + 100) / 200) * 9 + 1);
+
+      results.push({
+        ticker: quote.ticker,
+        name: quote.name,
+        price: quote.price,
+        marketCap: quote.marketCap,
+        peRatio: quote.peRatio,
+        eps: quote.eps,
+        dividendYield: quote.dividendYield,
+        beta: quote.beta,
+        rsi: analysis.technical.rsi.value,
+        macdSignal: analysis.technical.macd.crossover,
+        score: pulseScore,
+      });
+    }
+
+    res.json(results);
+  });
+
+  // ==========================================
+  // NEW: Watchlist
+  // ==========================================
+  app.get("/api/watchlist", (_req, res) => {
+    const items = storage.getWatchlist();
+    res.json(items);
+  });
+
+  app.post("/api/watchlist", (req, res) => {
+    const { ticker } = req.body;
+    if (!ticker || typeof ticker !== "string") return res.status(400).json({ error: "ticker required" });
+    const item = storage.addToWatchlist(ticker);
+    res.json(item);
+  });
+
+  app.delete("/api/watchlist/:id", (req, res) => {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(400).json({ error: "invalid id" });
+    storage.removeFromWatchlist(id);
+    res.json({ success: true });
+  });
+
+  // Mini sparkline data for watchlist
+  app.get("/api/sparkline/:ticker", async (req, res) => {
+    const ticker = req.params.ticker.toUpperCase();
+    const yahooData = await fetchYahooChart(ticker, "5d", "1h");
+    
+    if (yahooData && yahooData.indicators?.quote?.[0]?.close) {
+      const prices = yahooData.indicators.quote[0].close
+        .filter((p: number | null) => p !== null)
+        .slice(-20);
+      return res.json({ prices });
+    }
+    
+    // Mock sparkline
+    const rand = seededRandom(ticker + "spark");
+    const prices: number[] = [];
+    let p = 100 + rand() * 200;
+    for (let i = 0; i < 20; i++) {
+      p += (rand() - 0.48) * p * 0.015;
+      prices.push(Math.round(p * 100) / 100);
+    }
+    res.json({ prices });
+  });
+
+  // ==========================================
+  // NEW: Analytics
+  // ==========================================
+  app.post("/api/analytics/track", (req, res) => {
+    const { eventType, ticker, sessionId } = req.body;
+    if (!eventType || !sessionId) return res.status(400).json({ error: "eventType and sessionId required" });
+    
+    const now = new Date();
+    storage.trackEvent({
+      eventType,
+      ticker: ticker || null,
+      sessionId,
+      timestamp: Date.now(),
+      date: now.toISOString().split("T")[0],
+    });
+    
+    res.json({ success: true });
+  });
+
+  app.get("/api/analytics/summary", (_req, res) => {
+    const summary = storage.getAnalyticsSummary();
+    res.json(summary);
   });
 
   return httpServer;
